@@ -1,51 +1,38 @@
-const express = require('express');
-const axios = require('axios');
-const app = express();
-app.use(express.json());
 
-const VERIFY_TOKEN = process.env.VERIFY_TOKEN || "agnes123";
-const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
-const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID || "1052227253004566";
-const VERSION = "v22.0";
-const PORT = process.env.PORT || 3000;
+export default async function handler(req, res) {
+  const VERIFY_TOKEN = process.env.VERIFY_TOKEN || "agnes123";
+  const TOKEN = process.env.WHATSAPP_TOKEN || process.env.ACCESS_TOKEN || process.env.WHATSAPP_ACCESS_TOKEN;
+  const PHONE_ID = process.env.PHONE_NUMBER_ID;
 
-app.get('/webhook', (req, res) => {
-  const mode = req.query['hub.mode'];
-  const token = req.query['hub.verify_token'];
-  const challenge = req.query['hub.challenge'];
-  if (mode === 'subscribe' && token === VERIFY_TOKEN) {
-    return res.status(200).send(challenge);
+  if (req.method === "GET") {
+    const mode = req.query["hub.mode"];
+    const token = req.query["hub.verify_token"];
+    const challenge = req.query["hub.challenge"];
+    if (mode === "subscribe" && token === VERIFY_TOKEN) return res.status(200).send(challenge);
+    return res.status(403).send("Forbidden");
   }
-  return res.sendStatus(403);
-});
 
-app.post('/webhook', async (req, res) => {
-  res.sendStatus(200);
+  if (req.method !== "POST") return res.status(405).send("Method not allowed");
+
   try {
-    const entry = req.body.entry?.[0];
-    const change = entry?.changes?.[0];
-    const value = change?.value;
-    const msg = value?.messages?.[0];
-    if (!msg) return;
-    const from = msg.from;
-    const text = msg.text?.body?.toLowerCase() || "";
-    let reply = "Salam! Ana Agnes 🤖 Ach n3awnk?";
-    if (text.includes("salam") || text.includes("hi") || text.includes("hello")) {
-      reply = "Salam! Labas? Ana Agnes V2. Bghiti n3awnk f commande wla chi haja khra?";
-    } else if (text.includes("commande") || text.includes("order")) {
-      reply = "Wakha! Chno hiya l'commande dyalek? Sift liya smiya o l'article.";
-    } else if (text.includes("prix") || text.includes("price") || text.includes("taman")) {
-      reply = "Sift liya smiya dyal l'produit o n3tik taman dyalo.";
-    }
+    const msg = req.body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+    if (!msg || msg.type !== "text") return res.status(200).send("OK");
 
-    console.log("Incoming:", from, text);
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        const r = await axios.post(
-          `https://graph.facebook.com/${VERSION}/${PHONE_NUMBER_ID}/messages`,
-          { messaging_product: "whatsapp", to: from, type: "text", text: { body: reply } },
-          { headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` }, timeout: 10000 }
-        );
-        console.log("Reply sent:", JSON.stringify(r.data));
-        break;
-     
+    const from = msg.from;
+    const text = msg.text.body;
+
+    let reply = "Salam! Ana Agnes V2, kifach n9dar n3awnek?";
+
+    try {
+      const ai = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-120b",
+          messages: [
+            {
+              role: "system",
+              content: "Nti Agnes V2, assistante dyal wahed lhanout f Prague. Jawbi b Darija maghribiya b horof latiniya, b tari9a friendly w qssira (1-3 jomal). Ila sawwlek 3la taman wla produit w ma3ndekch lma3louma, goli ghadi ntsa9ssa w nrje3 lik, matkhtare3ch atmina. Ila bgha ycommandi, sawwlih 3la lproduit, lquant
