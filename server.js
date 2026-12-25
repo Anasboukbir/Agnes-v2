@@ -37,15 +37,15 @@ app.post('/webhook', async (req, res) => {
     } else if (text.includes("prix") || text.includes("price") || text.includes("taman")) {
       reply = "Sift liya smiya dyal l'produit o n3tik taman dyalo.";
     }
-    await axios.post(
-      `https://graph.facebook.com/${VERSION}/${PHONE_NUMBER_ID}/messages`,
-      { messaging_product: "whatsapp", to: from, type: "text", text: { body: reply } },
-      { headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` } }
-    );
-  } catch (e) {
-    console.log("Error:", e.response?.data || e.message);
-  }
-});
 
-app.get('/', (req, res) => res.send('Agnes V2 is running ✅'));
-app.listen(PORT, () => console.log('Agnes running on ' + PORT));
+    console.log("Incoming:", from, text);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const r = await axios.post(
+          `https://graph.facebook.com/${VERSION}/${PHONE_NUMBER_ID}/messages`,
+          { messaging_product: "whatsapp", to: from, type: "text", text: { body: reply } },
+          { headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` }, timeout: 10000 }
+        );
+        console.log("Reply sent:", JSON.stringify(r.data));
+        break;
+     
